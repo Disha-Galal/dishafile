@@ -2,7 +2,7 @@
 
 **DISHA Labs · Real tools. Zero distractions.** · [العربية](README.ar.md)
 
-**19 text extensions + GZIP** · Android 8+ · **2.9 MB** debug APK · Arabic & English
+**1.5.0 candidate** · Android 8+ · Arabic & English
 
 Open a compressed server log, fix a JSON file or edit an Arabic document on your phone. FileKit handles all three offline, including recompressing the log when you save.
 
@@ -22,13 +22,13 @@ Open a compressed server log, fix a JSON file or edit an Arabic document on your
 | Scripts and queries | `.py` `.sh` `.sql` | Review and edit code as text |
 | Compressed text | `.gz` | Open a single supported text file such as `events.jsonl.gz`, edit and recompress |
 
-GZIP support is for a single stream. TAR archives and multi-file bundles are unsupported. JSON formatting preserves large numbers and duplicate keys.
+Edit PHP source, view SQLite databases read-only, inspect mitmproxy flows and hold the zoom controls to resize text. Open XZ, TAR and DEB archives, PEM and CRT certificates, LOCK and DIST files. See the [user guide](docs/USER_GUIDE.md). JSON formatting preserves large numbers and duplicate keys.
 
 <img src="docs/editor-phone.png" width="300" alt="FileKit editor on an Android phone">
 
 ## Your files stay under your control
 
-- **Local editing.** Pick a document with Android’s file picker or share it from another app. FileKit requests neither internet access nor broad storage access. The editor ships inside the APK.
+- **Local editing.** Pick a document with Android’s file picker or share it from another app. Editing works offline without broad storage access. Optional AI providers use the internet permission. Text sent to Gemini leaves your device. The editor ships inside the APK.
 - **Safer saves.** FileKit checks for external changes, keeps a draft and a backup, and asks before replacing the original. Use **Save As** for read-only documents. A storage provider can interrupt a write, so export important backups before uninstalling. Uninstalling removes local drafts and backups.
 - **Arabic text.** Open UTF-8, BOM-marked UTF-16 or explicitly select Windows-1256. FileKit preserves LF, CRLF or CR and refuses lossy saves. Choose UTF-8 for characters the original encoding cannot represent.
 - **Limits.** Edit up to 8 MiB. Larger files offer a read-only preview of the first 256 KiB. Mixed line endings also open read-only. GZIP limits are 40 MiB compressed and 32 MiB expanded.
@@ -39,7 +39,7 @@ GZIP support is for a single stream. TAR archives and multi-file bundles are uns
 2. Under **Artifacts**, download **Disha-FileKit-debug-APK**, unzip it and open `app-debug.apk` on Android 8 or later with an up-to-date Android System WebView.
 3. Open a [sample](samples/) and use **Save As** to keep the original.
 
-The measured debug APK is 2,884,105 bytes. Build sizes and debug signing keys can change. Export drafts before uninstalling if Android rejects an update.
+Build sizes and debug signing keys can change. Export drafts before uninstalling if Android rejects an update.
 
 ## Build and verify
 
@@ -47,7 +47,7 @@ Use Node 22, Python 3, JDK 17 and Android SDK 35 on Linux x86_64. See the [toolc
 
 ```bash
 (cd editor && npm ci && npm run build && npm test && npx playwright install chromium && npm run test:browser)
-./gradlew :core:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+./gradlew :core:test :ai:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
 ## Rights and credits
