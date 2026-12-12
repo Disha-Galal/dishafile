@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.disha.filekit.core.DebArchive
 import com.disha.filekit.core.FileProblem
 import com.disha.filekit.core.TextCodec
 import org.junit.Assert.*
@@ -52,6 +53,30 @@ class DocumentIntegrationTest {
             assertFalse(store.meta(readOnly).writable)
         }
     }
+    @Test fun readOnlyDebSupportsVerifiedCopyAndDraftRecovery() {
+        val store = DocumentStore(context)
+        val source = uri("readonly.deb")
+        assertFalse(store.meta(source).writable)
+        val original = store.digest(source)
+        val deb = store.readDocument(source, "readonly.deb", null, false) as DebArchive
+        val text = deb.sections.last().open().members.single().open()
+        assertEquals("filekit fixture\n", text.text)
+        assertTrue(text.bom)
+        assertEquals("CRLF", text.newline)
+        val id = java.util.UUID.randomUUID().toString()
+        store.draft(id, "readonly.deb", text.copy(text = "تحرير 😀\n"))
+        val recovered = store.readDraft(java.io.File(store.recoveryDir, "$id.json")).second
+        val copy = DocumentsContract.createDocument(context.contentResolver, uri("root"), "application/vnd.debian.binary-package", "copy.deb")!!
+        grant(copy)
+        store.writeNew(copy, TextCodec.encode(recovered))
+        val edited = store.readDocument(copy, "copy.deb", null, false) as DebArchive
+        val updated = edited.sections.last().open().members.single().open()
+        assertEquals("تحرير 😀\n", updated.text)
+        assertEquals(text.newline, updated.newline)
+        assertTrue(updated.bom)
+        assertEquals(original, store.digest(source))
+    }
+
     @Test fun backupBeforeOverwriteAndConflictDetection() {
         val store=DocumentStore(context)
         val source=uri("sample.json")

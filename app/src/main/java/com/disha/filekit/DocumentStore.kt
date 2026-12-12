@@ -41,6 +41,9 @@ class DocumentStore(private val context: Context) {
     }
     fun read(uri: Uri, name: String, encoding: String? = null, preview: Boolean = false): TextFile =
         (resolver.openInputStream(uri) ?: throw FileProblem("permission")).use { TextCodec.open(it, name, encoding, preview) }
+    fun readDocument(uri: Uri, name: String, encoding: String?, preview: Boolean): FileContent =
+        (resolver.openInputStream(uri) ?: throw FileProblem("permission")).use { TextCodec.openDocument(it, name, encoding, preview) }
+
     fun readFlow(uri: Uri, name: String): FlowDocument? =
         (resolver.openInputStream(uri) ?: throw FileProblem("permission")).buffered().use { input ->
             input.mark(32)
@@ -56,7 +59,17 @@ class DocumentStore(private val context: Context) {
             }
         }
     fun digest(uri: Uri): String = (resolver.openInputStream(uri) ?: throw FileProblem("permission")).use {
-        hash(TextCodec.readBounded(it, TextCodec.SOURCE_LIMIT))
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = it.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > TextCodec.SOURCE_LIMIT) throw FileProblem("tooLarge")
+            digest.update(buffer, 0, count)
+        }
+        digest.digest().joinToString("") { byte -> "%02x".format(byte) }
     }
     fun hash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     fun writeNew(uri: Uri, bytes: ByteArray) {
@@ -69,26 +82,72 @@ class DocumentStore(private val context: Context) {
         (resolver.openOutputStream(uri, "wt") ?: throw FileProblem("readOnly")).use { it.write(bytes); it.flush() }
         if (digest(uri) != hash(bytes)) throw FileProblem("verify")
     }
-    fun backup(uri: Uri, name: String, expectedHash: String, encoding: String) {
+    fun backup(uri: Uri, name: String, expectedHash: String, encoding: String, member: TarMember? = null) {
         val bytes = (resolver.openInputStream(uri) ?: throw FileProblem("permission")).use { TextCodec.readBounded(it, TextCodec.SOURCE_LIMIT) }
         if (hash(bytes) != expectedHash) throw FileProblem("conflict")
         val id = "original-${System.currentTimeMillis()}"
         atomic(File(recoveryDir, "$id.bin"), bytes)
-        atomic(File(recoveryDir, "$id.meta"), JSONObject().put("name", name).put("encoding", encoding).toString().toByteArray())
+        val meta = JSONObject().put("name", name).put("encoding", encoding)
+        if (member != null) meta.put("member", member.index).put("section", member.packageName)
+        atomic(File(recoveryDir, "$id.meta"), meta.toString().toByteArray())
     }
     fun draft(id: String, name: String, file: TextFile) {
         val json = JSONObject().put("name", name).put("text", file.text).put("encoding", file.encoding)
-            .put("bom", file.bom).put("newline", file.newline).put("gzip", file.gzip)
+            .put("bom", file.bom).put("newline", file.newline).put("compression", file.compression.name)
+            .put("derCertificate", file.derCertificate)
+        file.archive?.let { member ->
+            val snapshot = File(recoveryDir, "$id.archive")
+            if (!snapshot.isFile) atomic(snapshot, member.archive::writeOriginal)
+            json.put("member", member.index).put("section", member.packageName)
+        }
         atomic(File(recoveryDir, "$id.json"), json.toString().toByteArray(Charsets.UTF_8))
     }
+
     fun readDraft(file: File): Pair<String, TextFile> {
         val json = JSONObject(file.readText(Charsets.UTF_8))
-        return json.getString("name") to TextFile(json.getString("text"), json.getString("encoding"), json.getBoolean("bom"), json.getString("newline"), json.getBoolean("gzip"))
+        val compression = if (json.has("compression")) Compression.valueOf(json.getString("compression"))
+            else if (json.optBoolean("gzip")) Compression.GZIP else Compression.NONE
+        val member = if (json.has("member")) {
+            val bytes = File(recoveryDir, "${file.nameWithoutExtension}.archive").inputStream().use {
+                TextCodec.readBounded(it, TextCodec.SOURCE_LIMIT)
+            }
+            val archive = if (json.has("section")) openSection(DebArchive.open(bytes), json)
+                else TarArchive.open(bytes, compression)
+            archive.members.getOrNull(json.getInt("member")) ?: throw FileProblem("archive")
+        } else null
+        return json.getString("name") to TextFile(
+            json.getString("text"), json.getString("encoding"), json.getBoolean("bom"),
+            json.getString("newline"), compression, archive = member, derCertificate = json.optBoolean("derCertificate")
+        )
     }
-    private fun atomic(file: File, bytes: ByteArray) {
+
+    fun readBackup(file: File): Pair<String, TextFile> {
+        val json = JSONObject(file.readText(Charsets.UTF_8))
+        val name = json.getString("name")
+        val encoding = json.optString("encoding", "UTF-8")
+        val content = File(recoveryDir, "${file.nameWithoutExtension}.bin").inputStream().use {
+            TextCodec.openDocument(it, name, encoding)
+        }
+        val text = when (content) {
+            is TextFile -> content
+            is TarArchive -> openBackupMember(content, json, encoding)
+            is DebArchive -> openBackupMember(openSection(content, json), json, encoding)
+        }
+        return name to text
+    }
+
+    private fun openSection(deb: DebArchive, json: JSONObject): TarArchive =
+        (deb.sections.firstOrNull { it.name == json.optString("section") } ?: throw FileProblem("deb")).open()
+
+    private fun openBackupMember(archive: TarArchive, json: JSONObject, encoding: String): TextFile =
+        (archive.members.getOrNull(json.optInt("member", -1)) ?: throw FileProblem("archive")).open(encoding)
+
+    private fun atomic(file: File, bytes: ByteArray) = atomic(file) { it.write(bytes) }
+
+    private fun atomic(file: File, write: (java.io.OutputStream) -> Unit) {
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
-        try { stream.write(bytes); atomic.finishWrite(stream) }
+        try { write(stream); atomic.finishWrite(stream) }
         catch (e: Exception) { atomic.failWrite(stream); throw e }
     }
 }

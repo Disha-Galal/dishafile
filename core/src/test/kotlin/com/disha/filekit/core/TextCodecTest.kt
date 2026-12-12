@@ -71,7 +71,7 @@ class TextCodecTest {
     @Test fun productionBombLimitIsEnforced() { fails("bomb") { open(gzip(ByteArray(TextCodec.INFLATE_LIMIT+1) { 65 }), "large.txt.gz") } }
     @Test fun tarNamesAndMagicRejected() {
         fails("archive") { open(gzip("hello".toByteArray()), "backup.tar.gz") }
-        val tar = ByteArray(512); "ustar".toByteArray().copyInto(tar, 257)
+        val tar = ByteArray(512); "ustar\u000000".toByteArray().copyInto(tar, 257)
         fails("archive") { open(gzip(tar), "backup.txt.gz") }
     }
     @Test fun binaryInvalidUtf8AndUtf32Rejected() {

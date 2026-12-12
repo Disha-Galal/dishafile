@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
     private var current: Session? = null
     private data class DatabaseSession(val id: String, val name: String, val snapshot: DatabaseStore.Snapshot)
     private var databaseSession: DatabaseSession? = null
-    private var pendingSave: Session? = null
+    private var pendingSave: Pair<Session, ByteArray>? = null
     private data class FlowSession(val id: String, val name: String, val uri: Uri, val document: FlowDocument)
     private var flowSession: FlowSession? = null
     private var flowExport: Pair<Uri, ByteArray>? = null
@@ -59,13 +59,15 @@ class MainActivity : ComponentActivity() {
     }
     private var lang = "ar"
     private data class Session(val id: String, var name: String, var file: TextFile, var uri: Uri? = null, var writable: Boolean = false, var hash: String = "", var savedText: String = "\u0000")
+    private data class ArchiveSource(val name: String, val uri: Uri, val writable: Boolean, val hash: String)
+    private data class ArchiveSelection(val source: ArchiveSource, val content: FileContent)
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { store.persist(uri); loadUri(uri) }
     }
     private val createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val session = pendingSave
+        val save = pendingSave
         pendingSave = null
-        if (uri != null && session != null) writeCopy(uri, session)
+        if (uri != null && save != null) writeCopy(uri, save.first, save.second)
     }
     private fun tr(ar: String, en: String) = if (lang == "en") en else ar
 
@@ -190,6 +192,9 @@ class MainActivity : ComponentActivity() {
             "home" -> guard { showHome() }
             "recent" -> guard { val uri = Uri.parse(message.getString("uri")); if (uri.scheme == "content") loadUri(uri) }
             "recover" -> guard { recover() }
+            "archiveEntries" -> current?.takeIf { it.file.archive != null }?.uri?.let { uri ->
+                guard { loadUri(uri) }
+            }
             "databasePage" -> databaseSession?.takeIf { it.id == message.optString("databaseId") }?.let { session ->
                 val table = message.optString("table")
                 val offset = message.optInt("offset", -1)
@@ -260,9 +265,8 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle(tr("اسم الملف (مثال: notes.md)", "Filename (e.g. notes.md)" )).setView(input)
             .setNegativeButton(tr("إلغاء", "Cancel"), null).setPositiveButton(tr("إنشاء", "Create")) { _, _ ->
                 val name = safeName(input.text.toString())
-                val gzip = name.lowercase().endsWith(".gz")
-                val test = if (gzip) TextCodec.encode(TextFile("", gzip = true)) else byteArrayOf()
-                try { TextCodec.open(test.inputStream(), name); display(Session(UUID.randomUUID().toString(), name, TextFile("", gzip = gzip))) } catch (e: Exception) { error(e) }
+                try { display(Session(UUID.randomUUID().toString(), name, TextCodec.newText(name))) }
+                catch (e: FileProblem) { error(e) }
             }.show()
     }
     private fun loadUri(uri: Uri, encoding: String? = null, preview: Boolean = false) {
@@ -276,11 +280,13 @@ class MainActivity : ComponentActivity() {
                 if (database != null) return@runCatching DatabaseSession(UUID.randomUUID().toString(), meta.name, database)
                 val flow = store.readFlow(uri, meta.name)
                 if (flow != null) return@runCatching FlowSession(UUID.randomUUID().toString(), meta.name, uri, flow)
-                if (!preview && meta.size > TextCodec.EDIT_LIMIT && !meta.name.endsWith(".gz", true)) throw FileProblem("tooLarge")
                 val before = if (preview) "" else store.digest(uri)
-                val file = store.read(uri, meta.name, encoding, preview)
-                if (!file.preview && before != store.digest(uri)) throw FileProblem("conflict")
-                Session(UUID.randomUUID().toString(), meta.name, file, uri, meta.writable, if (file.preview) "" else before, file.text)
+                val content = store.readDocument(uri, meta.name, encoding, preview)
+                if (!preview && before != store.digest(uri)) throw FileProblem("conflict")
+                when (content) {
+                    is TextFile -> Session(UUID.randomUUID().toString(), meta.name, content, uri, meta.writable, before, content.text)
+                    else -> ArchiveSelection(ArchiveSource(meta.name, uri, meta.writable && !preview, before), content)
+                }
             }
             runOnUiThread {
                 if (isDestroyed) { (result.getOrNull() as? DatabaseSession)?.snapshot?.close(); return@runOnUiThread }
@@ -290,18 +296,60 @@ class MainActivity : ComponentActivity() {
                         is DatabaseSession -> { displayDatabase(loaded); addRecent(uri, loaded.name) }
                         is FlowSession -> { displayFlow(loaded); addRecent(uri, loaded.name) }
                         is Session -> { display(loaded); addRecent(uri, loaded.name) }
+                        is ArchiveSelection -> showArchive(loaded.source, loaded.content)
                         else -> error(FileProblem("io"))
                     }
-                }, { e ->
-                    when ((e as? FileProblem)?.kind) {
-                        "encoding" -> AlertDialog.Builder(this).setMessage(tr("الترميز مش UTF-8 صالح. تفتحه صراحة بـ Windows-1256؟ راجع الحروف قبل الحفظ.", "Not valid UTF-8. Explicitly decode as Windows-1256? Review the characters before saving."))
-                            .setNegativeButton(tr("إلغاء", "Cancel"), null).setPositiveButton("Windows-1256") { _, _ -> if (encoding == null) loadUri(uri, "windows-1256", preview) else error(e) }.show()
-                        "tooLarge", "largeText" -> AlertDialog.Builder(this).setMessage(tr("الملف أكبر من 8 MiB. افتح أول 256 KiB للقراءة فقط؟ الجزيب بيتفحص بالكامل بحد 32 MiB.", "File exceeds 8 MiB. Open a read-only 256 KiB preview? Gzip is fully checked with a 32 MiB cap."))
-                            .setNegativeButton(tr("إلغاء", "Cancel"), null).setPositiveButton(tr("معاينة", "Preview")) { _, _ -> if (!preview) loadUri(uri, encoding, true) else error(e) }.show()
-                        else -> error(e)
-                    }
-                })
+                }, { e -> offerOpenOptions(e, encoding, preview) { charset, partial -> loadUri(uri, charset, partial) } })
             }
+        }
+    }
+
+    private fun showArchive(source: ArchiveSource, content: FileContent) {
+        when (content) {
+            is TarArchive -> {
+                if (content.members.isEmpty()) { error(FileProblem("archiveEmpty")); return }
+                val labels = content.members.map { it.name }.toTypedArray()
+                val title = content.debSection?.name ?: source.name
+                AlertDialog.Builder(this).setTitle(title).setItems(labels) { _, index ->
+                    loadMember(source, content.members[index])
+                }.setNegativeButton(tr("إلغاء", "Cancel"), null).show()
+            }
+            is DebArchive -> AlertDialog.Builder(this).setTitle(source.name)
+                .setItems(content.sections.map { it.name }.toTypedArray()) { _, index ->
+                    background({ content.sections[index].open() }) { showArchive(source, it) }
+                }.setNegativeButton(tr("إلغاء", "Cancel"), null).show()
+            is TextFile -> error(FileProblem("archive"))
+        }
+    }
+
+    private fun loadMember(source: ArchiveSource, member: TarMember, encoding: String? = null, preview: Boolean = false) {
+        setBusy(true)
+        io.execute {
+            val result = runCatching { member.open(encoding, preview) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                setBusy(false)
+                result.fold({ file ->
+                    display(Session(UUID.randomUUID().toString(), source.name, file, source.uri, source.writable, source.hash, file.text))
+                    addRecent(source.uri, source.name)
+                }, { e -> offerOpenOptions(e, encoding, preview) { charset, partial -> loadMember(source, member, charset, partial) } })
+            }
+        }
+    }
+
+    private fun offerOpenOptions(
+        e: Throwable, encoding: String?, preview: Boolean, open: (String?, Boolean) -> Unit
+    ) {
+        when {
+            (e as? FileProblem)?.kind == "encoding" && encoding == null -> AlertDialog.Builder(this)
+                .setMessage(tr("الترميز مش UTF-8 صالح. تفتحه صراحة بـ Windows-1256؟ راجع الحروف قبل الحفظ.", "Open with Windows-1256? Review the decoded text before saving."))
+                .setNegativeButton(tr("إلغاء", "Cancel"), null)
+                .setPositiveButton("Windows-1256") { _, _ -> open("windows-1256", preview) }.show()
+            (e as? FileProblem)?.kind in setOf("tooLarge", "largeText") && !preview -> AlertDialog.Builder(this)
+                .setMessage(tr("الملف أكبر من 8 MiB. افتح أول 256 KiB للقراءة فقط؟", "File exceeds 8 MiB. Open a read-only 256 KiB preview?"))
+                .setNegativeButton(tr("إلغاء", "Cancel"), null)
+                .setPositiveButton(tr("معاينة", "Preview")) { _, _ -> open(encoding, true) }.show()
+            else -> error(e)
         }
     }
     private fun cancelFlowDetail() { flowGeneration++; flowTask?.cancel(true); flowTask = null }
@@ -336,10 +384,34 @@ class MainActivity : ComponentActivity() {
         clearDatabase(); clearFlow()
         current = session
         val file = session.file
-        emit(JSONObject().put("type", "load").put("docId", session.id).put("name", session.name).put("text", file.text).put("encoding", file.encoding)
-            .put("newline", file.newline).put("bom", file.bom).put("gzip", file.gzip).put("preview", file.preview).put("dirty", file.text != session.savedText))
+        emit(editorDocument("load", session, session.name, session.uri)
+            .put("preview", file.preview).put("dirty", file.text != session.savedText))
         if (file.newline == "MIXED") notice(tr("نهايات السطور مختلطة؛ الملف للقراءة فقط عشان نحافظ عليه.", "Mixed line endings: read-only to preserve the original bytes."))
+        if (file.archive?.archive?.canEdit() == false) notice(tr("الحزمة فيها بيانات إضافية، وتفتح للقراءة فقط.", "This package has extra metadata and opens read-only."))
     }
+
+    private fun editorDocument(type: String, session: Session, name: String, uri: Uri?): JSONObject {
+        val file = session.file
+        val member = file.archive
+        return JSONObject().put("type", type).put("docId", session.id).put("name", member?.name ?: name)
+            .put("text", file.text).put("encoding", file.encoding).put("newline", file.newline).put("bom", file.bom)
+            .put("compression", file.compression.label).put("derCertificate", file.derCertificate)
+            .put("container", if (member == null) "" else listOfNotNull(name, member.packageName).joinToString(" · "))
+            .put("canBrowseArchive", member != null && uri != null)
+    }
+
+    private fun outputName(session: Session): String {
+        val name = session.name
+        val file = session.file
+        return when {
+            file.archive?.packageName != null && !DebArchive.named(name) -> "$name.deb"
+            file.archive?.packageName != null -> name
+            file.compression != Compression.NONE && Compression.named(name) != file.compression -> name + file.compression.suffix
+            file.archive != null && file.compression == Compression.NONE && !TarArchive.named(name) -> "$name.tar"
+            else -> name
+        }
+    }
+
     private fun save(session: Session) {
         if (session.uri == null) { saveAs(session); return }
         if (!session.writable) {
@@ -347,28 +419,37 @@ class MainActivity : ComponentActivity() {
                 .setNegativeButton(tr("إلغاء", "Cancel"), null).setPositiveButton(tr("حفظ باسم", "Save As")) { _, _ -> saveAs(session) }.show()
             return
         }
-        AlertDialog.Builder(this).setMessage(tr("تأكيد استبدال ${session.name}${if (session.file.gzip) " وإعادة ضغط GZIP" else ""}؟ هنحتفظ بالمسودة ونسخة من الأصل. مزود الملفات ممكن ما يدعمش الحفظ الذري.", "Replace ${session.name}${if (session.file.gzip) " and recompress GZIP" else ""}? A draft and original backup will be kept. Providers may not support atomic writes."))
+        val target = session.file.archive?.let { "${session.name} · ${it.name}" } ?: session.name
+        val compression = session.file.compression.label
+        val operation = when {
+            session.file.archive != null -> tr("هتتحدّث محتويات الأرشيف.", "The archive will be updated.")
+            compression.isNotEmpty() -> tr("هيُعاد الضغط بـ $compression.", "The file will be recompressed with $compression.")
+            else -> ""
+        }
+        AlertDialog.Builder(this).setMessage(tr(
+            "تأكيد استبدال $target؟ $operation هنحتفظ بالمسودة ونسخة من الأصل. مزود الملفات ممكن ما يدعمش الحفظ الذري.",
+            "Replace $target? $operation A draft and original backup will be kept. Providers may not support atomic writes."
+        ))
             .setNegativeButton(tr("إلغاء", "Cancel"), null).setPositiveButton(tr("استبدال", "Replace")) { _, _ ->
                 background({
                     val bytes = TextCodec.encode(session.file)
                     store.draft(session.id, session.name, session.file)
-                    store.backup(session.uri!!, session.name, session.hash, session.file.encoding)
+                    store.backup(session.uri!!, session.name, session.hash, session.file.encoding, session.file.archive)
                     store.write(session.uri!!, bytes)
                     store.hash(bytes)
                 }) { hash -> saved(session, session.uri!!, session.name, hash, true) }
             }.show()
     }
     private fun saveAs(session: Session) {
-        background({ TextCodec.encode(session.file) }) {
-            pendingSave = session
-            createDocument.launch(if (session.file.gzip && !session.name.endsWith(".gz", true)) "${session.name}.gz" else session.name)
+        background({ TextCodec.encode(session.file) }) { bytes ->
+            pendingSave = session to bytes
+            createDocument.launch(outputName(session))
         }
     }
-    private fun writeCopy(uri: Uri, session: Session) {
+    private fun writeCopy(uri: Uri, session: Session, bytes: ByteArray) {
         if (uri == session.uri || uri == current?.uri) { error(FileProblem("exists")); return }
         background({
             store.draft(session.id, session.name, session.file)
-            val bytes = TextCodec.encode(session.file)
             store.writeNew(uri, bytes)
             store.persist(uri)
             store.meta(uri) to store.hash(bytes)
@@ -378,7 +459,7 @@ class MainActivity : ComponentActivity() {
         current?.takeIf { it.id == session.id }?.let {
             it.uri = uri; it.name = name; it.hash = hash; it.writable = writable; it.savedText = session.file.text; it.file = session.file.copy(text = it.file.text)
         }
-        emit(JSONObject().put("type", "saved").put("docId", session.id).put("name", name).put("text", session.file.text).put("encoding", session.file.encoding).put("bom", session.file.bom).put("newline", session.file.newline).put("gzip", session.file.gzip))
+        emit(editorDocument("saved", session, name, uri))
         notice(tr("اتحفظ واتراجع. نسخة الاسترجاع لسه موجودة.", "Saved and verified. Recovery copy retained."))
         addRecent(uri, name)
     }
@@ -386,19 +467,25 @@ class MainActivity : ComponentActivity() {
         background({
             store.draft(session.id, session.name, session.file)
             val dir = File(cacheDir, "exports/${UUID.randomUUID()}").apply { mkdirs() }
-            val file = File(dir, safeName(session.name))
+            val file = File(dir, safeName(outputName(session)))
             file.writeBytes(TextCodec.encode(session.file))
             FileProvider.getUriForFile(this, "$packageName.exports", file)
         }) { uri ->
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                type = if (session.file.gzip) "application/gzip" else "text/plain"
+                type = when {
+                    session.file.archive?.packageName != null -> "application/vnd.debian.binary-package"
+                    session.file.compression != Compression.NONE -> session.file.compression.mimeType
+                    session.file.archive != null -> "application/x-tar"
+                    session.file.derCertificate -> "application/x-x509-ca-cert"
+                    else -> "text/plain"
+                }
                 putExtra(Intent.EXTRA_STREAM, uri); clipData = ClipData.newRawUri("File", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }, tr("مشاركة نسخة", "Share a copy")))
         }
     }
     private fun chooseEncoding() {
-        val session = current?.takeUnless { it.file.preview } ?: return
+        val session = current?.takeUnless { it.file.preview || it.file.derCertificate } ?: return
         val options = arrayOf("UTF-8", "windows-1256", "UTF-16LE", "UTF-16BE")
         AlertDialog.Builder(this).setTitle(tr("ترميز الحفظ — التغيير محتاج حفظ باسم", "Save encoding — creates a new copy"))
             .setItems(options) { _, index ->
@@ -418,11 +505,7 @@ class MainActivity : ComponentActivity() {
             AlertDialog.Builder(this).setTitle(tr("استرجاع — الحفظ باسم جديد", "Recover — save to a new file")).setItems(labels) { _, index ->
                 val file = files[index]
                 background({
-                    if (file.extension == "json") store.readDraft(file)
-                    else {
-                        val name = JSONObject(file.readText()).getString("name")
-                        name to File(store.recoveryDir, "${file.nameWithoutExtension}.bin").inputStream().use { TextCodec.open(it, name, JSONObject(file.readText()).optString("encoding", "UTF-8")) }
-                    }
+                    if (file.extension == "json") store.readDraft(file) else store.readBackup(file)
                 }) { (name, data) -> display(Session(UUID.randomUUID().toString(), name, data)) }
             }.setNegativeButton(tr("إلغاء", "Cancel"), null).show()
         }
@@ -461,7 +544,14 @@ class MainActivity : ComponentActivity() {
             "flowReadOnly" to ("ملف Flow للقراءة فقط؛ اختار ملف جديد للتصدير." to "Flow files are read-only; choose a new export file."),
             "gzip" to ("ملف GZIP تالف أو متعدد الأعضاء. الأصل ما اتغيرش." to "Invalid, truncated or multi-member GZIP. Original unchanged."),
             "bomb" to ("فك الضغط تجاوز حد الأمان 32 MiB." to "Decompression exceeds the 32 MiB safety limit."),
-            "archive" to ("أرشيف TAR متعدد الملفات مش مدعوم في النسخة دي." to "Multi-file TAR archives are not supported in v1."),
+            "archive" to ("أرشيف TAR تالف أو فيه بنية مش مدعومة." to "Invalid TAR or unsupported TAR structure."),
+            "archiveLimit" to ("الأرشيف تجاوز حدود الحجم أو عدد الترويسات." to "Archive exceeds size or metadata limits."),
+            "archiveEmpty" to ("الأرشيف مفيهوش ملفات عادية للفتح." to "This archive has no regular files to open."),
+            "archiveCreate" to ("افتح أرشيف موجود عشان تعدله." to "Open an existing TAR or DEB to edit its entries."),
+            "deb" to ("حزمة DEB تالفة، أو تنسيقها غير مدعوم." to "Invalid DEB package or unsupported package structure."),
+            "certificate" to ("الحفظ بصيغة DER يحتاج شهادة X.509 واحدة بصيغة PEM صالحة." to "Saving as DER requires one valid PEM X.509 certificate."),
+            "xz" to ("ملف XZ تالف أو غير مكتمل." to "Invalid or truncated XZ file."),
+            "xzMemory" to ("فك الضغط تجاوز حد ذاكرة 32 MiB." to "Decoder memory exceeds the 32 MiB limit."),
             "binary" to ("ده ملف ثنائي مش نص قابل للتعديل." to "This is binary data, not editable text."),
             "unsupported" to ("نوع الملف مش مدعوم." to "Unsupported file type."),
             "encoding" to ("مش قادر نفك الترميز من غير فقد بيانات." to "Cannot decode losslessly."),

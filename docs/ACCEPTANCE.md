@@ -7,7 +7,7 @@ Automated test results and actual workflow URLs are recorded in `docs/BUILD_STAT
 3. Open malformed.json. Format must refuse, preserve content and show line/column.
 4. Repeat editing, selection, Find/Replace, undo/redo and Save As with .md, .sql, .html, .txt. HTML must remain inert text.
 5. Open config.json.gz and backup.sql.gz, edit, Save As .gz. Verify independently with `gzip -t` and `gzip -dc`. Save to original must explicitly confirm recompression.
-6. Reject fake/corrupt/concatenated gzip and >32 MiB decompressed payloads. Reject tar.gz/tgz and binary data. Original stays unchanged on open failure.
+6. Reject fake/corrupt/concatenated gzip and >32 MiB decompressed payloads. Reject malformed TAR and binary file contents. Original stays unchanged on open failure.
 7. Preserve Arabic, UTF-8 BOM and CRLF in arabic-crlf.txt; test UTF-16 BOM and Windows-1256. Unrepresentable added characters must refuse save and offer explicit UTF-8 Save As.
 8. A provider with no write flag or grant must offer Save As. Revoke a recent URI grant and verify Open file guidance. Simulate disk-full/provider write failure; recover both draft and original backup.
 9. Change a file externally after opening. Save must refuse overwriting and request Save As.
@@ -15,7 +15,7 @@ Automated test results and actual workflow URLs are recorded in `docs/BUILD_STAT
 11. Background/rotate/relaunch the app, Recover draft; verify content and Save As. Recovery intentionally has no original URI and cannot silently overwrite it.
 12. Install the APK from Actions on Android 8+ and Android 13. Confirm no network/storage permissions and usable keyboard, insets, long-press selection and touch targets.
 
-Known v1 limits: one document at a time; no archives, binary editing, execution, rendered document previews or folders; bounded read-only Flow/hex viewing is supported. Drafts debounce 700 ms; immediate process death may lose the latest keystrokes. Recovery opens from Home after process death/rotation. Backups/drafts are app-private and unencrypted at application level, not backed up to cloud; uninstall deletes them. Recovery entries are retained (no automatic pruning). Share exports live in app cache and Android can clear them. Providers do not guarantee atomic writes. Mixed newline files are read-only. Encoding selection is explicit for Windows-1256; no probabilistic autodetection. Large gzip is fully verified (bounded 32 MiB) before preview, so decompression is not instantaneous. Android 8 requires an updated compatible WebView. New debug signing keys on different GitHub runners may require uninstalling an earlier debug build; export drafts before uninstalling.
+Known v1 limits: one document or archive entry at a time; no general binary editing, execution, rendered document previews or folder browsing; bounded read-only Flow/hex viewing is supported. Drafts debounce 700 ms; immediate process death may lose the latest keystrokes. Recovery opens from Home after process death/rotation. Backups/drafts are app-private and unencrypted at application level, not backed up to cloud; uninstall deletes them. Recovery entries are retained (no automatic pruning). Share exports live in app cache and Android can clear them. Providers do not guarantee atomic writes. Mixed newline files are read-only. Encoding selection is explicit for Windows-1256; no probabilistic autodetection. Large gzip is fully verified (bounded 32 MiB) before preview, so decompression is not instantaneous. Android 8 requires an updated compatible WebView. New debug signing keys on different GitHub runners may require uninstalling an earlier debug build; export drafts before uninstalling.
 
 
 ## قبول Flow Viewer — Android 13 وOPPO
@@ -58,3 +58,10 @@ Known v1 limits: one document at a time; no archives, binary editing, execution,
 - Verify closing a database removes its temporary snapshot. Verify old share cache is cleaned on the next launch while recent shares, recovery drafts and backups remain.
 
 Do not report these checks as passed until performed on a physical phone.
+
+## FileKit 1.5 physical-phone checks (pending)
+
+- Open, edit and Save As a text file named `backup.gz` or `config.json.xz`. Verify the copy with `gzip -t` or `xz -t` and reopen it in FileKit.
+- Edit one text entry inside `.tar`, `.tgz` and `.txz`. Use **Archive entries** to verify the other files. Repeat with a read-only source and verify that Save As creates a complete archive.
+- Open a DEB with Zstandard control and data archives. Save an edited text entry to a new package. Check the copy with `dpkg-deb --contents` and `dpkg-deb --info` without installing it.
+- Edit `.pem`, `.lock` and `.dist` files with Arabic text and CRLF. Open a DER `.crt`, save its displayed certificate as a new file, and compare the DER bytes.
