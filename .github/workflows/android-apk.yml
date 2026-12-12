@@ -52,6 +52,18 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Validate and measure release
+        run: |
+          ./gradlew :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+          file=app/build/outputs/apk/release/app-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c 4 "$file"
+          stat -c '%s bytes (unsigned)' "$file" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-internal
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
@@ -97,3 +109,35 @@ jobs:
         with:
           name: android-13-smoke-results
           path: smoke-results/
+  draft:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [build, android-13-smoke]
+    environment: release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned-internal
+          path: app/build/outputs/apk/release
+      - name: Sign and verify
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          CERT_SHA256: ${{ vars.CERT_SHA256 }}
+        run: scripts/sign-release.sh
+      - name: Create unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=(dist/Disha-FileKit-*.apk)
+          version=${apk[0]#dist/Disha-FileKit-}
+          version=${version%.apk}
+          gh release create "v$version" "${apk[0]}" "${apk[0]}.sha256" --draft --target "$GITHUB_SHA" \
+            --title "Disha FileKit $version" --generate-notes
