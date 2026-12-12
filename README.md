@@ -1,77 +1,59 @@
-# Disha FileKit
+# DISHA FileKit
 
-This project By Gogo & Disha ®
+**DISHA Labs · Real tools. Zero distractions.** · [العربية](README.ar.md)
 
-محرر ملفات كود ونصوص خفيف لأندرويد، عربي من الأول وفيه تحويل للإنجليزي. بيفتح من Downloads واختيار الملفات ومشاركة Telegram لو التطبيق بيدي صلاحية للملف. شغال من غير نت أو حساب، ومفيهوش صلاحية INTERNET ولا وصول شامل للتخزين.
+**19 text extensions + GZIP** · Android 8+ · **2.9 MB** debug APK · Arabic & English
 
-## تاخد الـ APK من موبايلك
+Open a compressed server log, fix a JSON file or edit an Arabic document on your phone. FileKit handles all three offline, including recompressing the log when you save.
 
-1. افتح [الريبو](https://github.com/Disha-Galal/dishafile)، وبعدها [Actions → Android APK](https://github.com/Disha-Galal/dishafile/actions/workflows/android-apk.yml).
-2. افتح آخر تشغيل أخضر مطابق لآخر تعديل في كود التطبيق؛ تعديلات التوثيق لوحدها مش بتعيد البناء. لو محتاج تشغيل جديد اختار **Run workflow**.
-3. تحت **Artifacts** نزّل **Disha-FileKit-debug-APK** وفك ملف ZIP.
-4. افتح `app-debug.apk`، واسمح بالتثبيت من المتصفح أو مدير الملفات لما أندرويد يطلب.
-5. محتاج Android 8 أو أحدث وAndroid System WebView حديث. مش محتاج كمبيوتر ولا Android Studio ولا Termux لتشغيل التطبيق.
+**Free to use · No ads · No subscriptions or paid services · No account · No dangerous Android permissions**
 
-دي نسخة debug للتجربة، مش إصدار متجر. مفاتيح التوقيع المؤقتة ممكن تختلف بين تشغيلات Actions؛ لو التحديث رفض التثبيت صدّر المسودات الأول قبل إزالة النسخة القديمة. الحالة الفعلية للبناء والاختبارات موجودة في [BUILD_STATUS](docs/BUILD_STATUS.md)؛ وجود workflow لوحده مش دليل إن APK اتبنى.
+[Get the test APK](#get-the-test-apk) · [Try sample files](samples/) · [License](LICENSE)
 
-## الاستخدام
+## What can I open?
 
-- **افتح ملف**: اختار ملفك من SAF. لو مدير الملفات ما بيعرضش التطبيق مع Open with، افتحه من جوه التطبيق.
-- **ملف جديد**: اكتب الاسم بالامتداد، زي `notes.md` أو `config.json.gz`.
-- المحرر فيه أرقام سطور وتلوين، تحديد ونسخ ولصق، تراجع وإعادة، بحث واستبدال، لف السطور وحجم خط. الكود LTR والعربي بيظهر Unicode طبيعي.
-- **حفظ**: استبدال الأصل بتأكيد واضح، مع مسودة ونسخة أمان وفحص إن الملف ما اتغيرش من تطبيق تاني. المزود لو للقراءة بس هيوجّهك لحفظ باسم.
-- **حفظ باسم**: بيعمل مستند جديد؛ مش بيفترض إنه يكتب فوق اسم قديم. **مشاركة** بتصدّر نسخة.
-- **استرجاع** من الرئيسية: افتح المسودات أو نسخ الأصل واحفظ باسم جديد. المسودات بتتخزن محليًا بعد 700 ms من التعديل؛ آخر ضغطة ممكن تضيع لو النظام قفل العملية فجأة.
-- JSON: فحص بمكان الخطأ، تنسيق بمسافتين أو أربع، وضغط. التنسيق بيحافظ على الأرقام الكبيرة والمفاتيح المتكررة. JSONL له فحص مستقل سطر بسطر، من غير تنسيق جماعي.
-- GZIP: بيتعرف من البايتات مش الاسم بس. فك ضغط آمن، تعديل النص الداخلي وإعادة ضغطه. `tar.gz` والأرشيفات متعددة الملفات مش مدعومة.
-- الترميز: UTF-8، BOM لـ UTF-8/UTF-16، وWindows-1256 باختيار صريح. نهايات LF/CRLF/CR بتفضل زي الأصل. لو أضفت حرف مش مدعوم، الحفظ بيرفض بدل ما يبوظه؛ اختار **ترميز الحفظ → UTF-8** لنسخة جديدة.
+| Files | Extensions | What you can do |
+| --- | --- | --- |
+| Notes and documentation | `.txt` `.md` `.markdown` | Edit Arabic and English, wrap lines and adjust text size |
+| Structured data | `.json` `.jsonl` | Locate JSON errors, format or minify JSON, validate JSONL line by line |
+| Logs and tables | `.log` `.csv` | Find an entry and replace repeated text |
+| Web source | `.html` `.htm` `.css` `.js` | Edit source without rendering pages or running scripts |
+| Configuration | `.xml` `.yaml` `.yml` `.ini` `.conf` | Change values and preserve line endings |
+| Scripts and queries | `.py` `.sh` `.sql` | Review and edit code as text |
+| Compressed text | `.gz` | Open a single supported text file such as `events.jsonl.gz`, edit and recompress |
 
-الأنواع: TXT, MD, MARKDOWN, JSON, JSONL, SQL, HTML, HTM, CSS, JS, XML, YAML, YML, LOG, CSV, INI, CONF, SH, PY، والنصوص دي داخل GZ. مفيش تشغيل سكربتات أو HTML ولا معاينة صفحات.
+GZIP support is for a single stream. TAR archives and multi-file bundles are unsupported. JSON formatting preserves large numbers and duplicate keys.
 
-## حدود مهمة
+<img src="docs/editor-phone.png" width="300" alt="FileKit editor on an Android phone">
 
-التعديل لحد 8 MiB. الملفات الأكبر ليها معاينة أول 256 KiB للقراءة بس. حد فك gzip هو 32 MiB، والملفات المضغوطة المصدر حدها 40 MiB. الملفات ذات نهايات سطور مختلطة بتفتح للقراءة بس عشان ما يحصلش تغيير خفي.
+## Your files stay under your control
 
-المسودات والنسخ الأصلية بتفضل في مساحة التطبيق، وبتتمسح لو أزلت التطبيق. مزود SAF ممكن يفشل في منتصف الكتابة؛ فيه نسخة أصل ومسودة للاسترجاع لكن ما نقدرش نضمن كتابة ذرية عند كل مزود. باقي القيود وخطوات تجربة OPPO في [اختبارات القبول](docs/ACCEPTANCE.md).
+- **Local editing.** Pick a document with Android’s file picker or share it from another app. FileKit requests neither internet access nor broad storage access. The editor ships inside the APK.
+- **Safer saves.** FileKit checks for external changes, keeps a draft and a backup, and asks before replacing the original. Use **Save As** for read-only documents. A storage provider can interrupt a write, so export important backups before uninstalling. Uninstalling removes local drafts and backups.
+- **Arabic text.** Open UTF-8, BOM-marked UTF-16 or explicitly select Windows-1256. FileKit preserves LF, CRLF or CR and refuses lossy saves. Choose UTF-8 for characters the original encoding cannot represent.
+- **Limits.** Edit up to 8 MiB. Larger files offer a read-only preview of the first 256 KiB. Mixed line endings also open read-only. GZIP limits are 40 MiB compressed and 32 MiB expanded.
 
-## تطوير وبناء من الموبايل
+## Get the test APK
 
-على **Ubuntu داخل Termux PRoot ARM64** تقدر تعدّل السورس وتشغّل اختبارات Java/JS. بناء APK الرسمي في GitHub Actions على Ubuntu x86_64، مش على ARM64. المطلوب للاختبارات المحلية: JDK 17 وNode 22 وPython 3 لسيرفر اختبار المتصفح فقط.
+1. Sign in to GitHub and open the latest successful [Android APK run](https://github.com/Disha-Galal/dishafile/actions/workflows/android-apk.yml).
+2. Under **Artifacts**, download **Disha-FileKit-debug-APK**, unzip it and open `app-debug.apk` on Android 8 or later with an up-to-date Android System WebView.
+3. Open a [sample](samples/) and use **Save As** to keep the original.
 
-```bash
-git clone https://github.com/Disha-Galal/dishafile.git disha-filekit
-cd disha-filekit/editor
-npm ci
-npm run build
-npm test
-npx playwright install chromium
-npm run test:browser
-cd ..
-./gradlew -PcoreOnly :core:test
-```
+The measured debug APK is 2,884,105 bytes. Build sizes and debug signing keys can change. Export drafts before uninstalling if Android rejects an update.
 
-اختبارات Chromium هنا واجهت مشكلة تشغيل داخل PRoot قبل فتح الصفحة؛ اختبارات المتصفح الكاملة بتشتغل على GitHub Ubuntu. لو نفس المشكلة ظهرت عندك، استخدم Actions بدل ما تعتمد على محاكي جوه الموبايل. `JAVA_HOME` لازم يشاور على JDK 17. مفيش Python أو Node أو سيرفر داخل APK.
+## Build and verify
 
-أمر البناء على GitHub Ubuntu بعد تثبيت SDK:
+Use Node 22, Python 3, JDK 17 and Android SDK 35 on Linux x86_64. See the [toolchain](docs/TOOLCHAIN.md), [contribution guide](AGENTS.md) and [device checks](docs/ACCEPTANCE.md).
 
 ```bash
+(cd editor && npm ci && npm run build && npm test && npx playwright install chromium && npm run test:browser)
 ./gradlew :core:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-الإصدارات متوافقة ومثبتة: AGP 8.9.2، Kotlin 2.2.10، Gradle 8.11.1، JDK 17، SDK 35، minSdk 26. [مصادر التوافق والتفاصيل](docs/TOOLCHAIN.md).
+## Rights and credits
 
-## هيكل المشروع
+© 2026 Moustafa Mohamed Galal · [DISHA Labs](AUTHORS.md) · [DISHA Screen Translator](https://github.com/Disha-Galal/disha.screen.translator-)
 
-```text
-app/                  تطبيق Kotlin وSAF وWebView والاختبارات على أندرويد
-  src/main/assets/    المحرر المبني محليًا، من غير CDN
-core/                 فك/ضغط GZIP والترميز وحماية البيانات + اختبارات JVM
-editor/               سورس CodeMirror والاختبارات وpackage-lock.json
-samples/              أمثلة عربية وJSON وSQL وMarkdown وGZIP
-.github/workflows/    بناء APK واختبار Android 13 في وضع الطيران
-scripts/              تشغيل اختبار APK على المحاكي
-docs/                 حالة البناء، اختبار القبول، التوافق والتراخيص
-gradle/wrapper/       Wrapper أصلي متولد بأداة Gradle الرسمية
-```
+The [Source Available License 1.0](LICENSE) permits personal, noncommercial use and private modifications. Share official links. Redistribution and commercial use require written permission. [Copyright](COPYRIGHT.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-راجع [AGENTS.md](AGENTS.md) قبل التعديل. ترخيص السورس الأصلي محتاج تأكيد المالك قبل نشر عام؛ مكتبات الطرف التالت ليها تراخيصها الموجودة في المشروع.
+This project By Gogo & Disha ®

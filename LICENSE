@@ -1,8 +1,27 @@
-Copyright (c) 2026 Gogo & Disha. All rights reserved.
-This project By Gogo & Disha ®
+DISHA FileKit · Source Available License 1.0
+Effective 12 December 2026
 
-TODO: The owner must confirm a distribution license before public release.
-No open-source license is implied for original project code.
-Third-party bundled dependencies retain their respective licenses; see
-app/src/main/assets/editor/THIRD_PARTY_NOTICES.txt and docs/THIRD_PARTY.md.
-The official Gradle Wrapper files retain their original Apache-2.0 headers.
+Copyright © 2026 Moustafa Mohamed Galal. All rights reserved.
+
+These terms cover original DISHA FileKit code
+and documentation. They do not replace third-party licenses or limit
+rights granted directly by law or the hosting platform.
+
+1. The owner grants individuals a worldwide, royalty-free,
+nonexclusive, nontransferable right to read and inspect the source,
+make private copies, build it, modify it privately, and run the original
+or modified software solely for personal, noncommercial use.
+
+2. The owner may distribute official APKs at no charge. Users may share
+links to the official distribution. Republishing or distributing copies,
+derivative works, sublicensing, selling, monetizing, embedding in a
+commercial product or providing a hosted service requires separate
+written permission from Moustafa Mohamed Galal.
+
+3. Retain copyright and attribution notices. No rights to Disha Labs
+branding, endorsement or trademarks are granted. All other rights,
+including commercial exploitation, remain reserved to the owner.
+
+4. The permission ends upon breach. Where legally permitted,
+the software is provided as is, without warranty. The owner disclaims
+liability for losses arising from use to the extent permitted by law.

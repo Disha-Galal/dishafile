@@ -39,4 +39,4 @@ The workspace is `/root/disha-filekit` on ARM64 Ubuntu PRoot. Official JDK 17 an
 - v1 intentionally excludes archives, binary editing and execution/previews. Editing is capped at 8 MiB; larger files have a read-only preview. Mixed line endings are read-only. Gzip decompression is capped at 32 MiB.
 - Drafts debounce 700 ms and can miss the latest keystrokes on abrupt process death. Recovery opens from Home; drafts/backups remain in app storage and are lost on uninstall.
 - GitHub generates temporary debug signing keys. Export drafts before uninstalling if a later debug build has a different signature.
-- The owner still needs to confirm the original code's distribution license; `LICENSE` explicitly records that TODO. Third-party licenses are bundled.
+- Original code is covered by the [Source Available License](../LICENSE). Third-party licenses are bundled.
