@@ -145,3 +145,9 @@ test('standalone XZ JSON keeps JSON validation and formatting',async({page})=>{
  await page.locator('#workspaceMenu').click();
  await expect(page.locator('#archiveEntries')).toBeHidden();
 });
+
+test('archive names shared with object properties open as plain text',async({page})=>{
+ await load(page,'constructor','example text',{container:'backup.tar',canBrowseArchive:true});
+ await expect(page.locator('.cm-content')).toHaveText('example text');
+ await expect(page.locator('#filename')).toHaveText('constructor');
+});

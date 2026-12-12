@@ -1,3 +1,9 @@
+## 1.5.0 — 2026-12-12
+
+- Edit text in GZ and XZ files and choose editable text entries inside TAR and DEB archives.
+- Open PEM, CRT, LOCK and DIST files. Edit one DER X.509 certificate as PEM and save it back as DER.
+- Keep the original archive format on Save As and preserve archive drafts and backups through recovery.
+
 ## 1.4.0 — 2026-11-20
 
 - Add local PHP highlighting and lossless PHP/gzip file handling.
