@@ -127,3 +127,21 @@ test('provider errors leave text untouched and settings are accessible from AI',
  expect(await page.evaluate(()=>Disha.snapshot().text)).toBe('Hello world');
  await page.locator('#aiConfigure').click();expect(await page.evaluate(()=>nativeMessages.some(m=>m.action==='aiSettings'))).toBe(true);
 });
+
+test('archive editor shows a safe file path, formats JSON and sends the current snapshot',async({page})=>{
+ await load(page,'path/<b>config</b>.json','{"name":"عربي"}',{compression:'XZ',container:'backup.tar.xz',canBrowseArchive:true});
+ await expect(page.locator('#metadata')).toContainText('XZ · backup.tar.xz');
+ await expect(page.locator('#filename')).toHaveText('path/<b>config</b>.json');
+ await expect(page.locator('#filename b')).toHaveCount(0);
+ await expect(page.locator('#format')).toBeEnabled();
+ await page.locator('#workspaceMenu').click();
+ await page.locator('#archiveEntries').click();
+ expect(await page.evaluate(()=>nativeMessages.find(m=>m.action==='archiveEntries').text)).toBe('{"name":"عربي"}');
+});
+test('standalone XZ JSON keeps JSON validation and formatting',async({page})=>{
+ await load(page,'config.json.xz','{"a":1}',{compression:'XZ'});
+ await expect(page.locator('#format')).toBeEnabled();
+ await expect(page.locator('#metadata')).toContainText('XZ');
+ await page.locator('#workspaceMenu').click();
+ await expect(page.locator('#archiveEntries')).toBeHidden();
+});

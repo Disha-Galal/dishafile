@@ -9,8 +9,8 @@ android {
         applicationId = "com.disha.filekit"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -25,6 +25,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":ai"))
+    implementation("com.github.luben:zstd-jni:1.6.0-1@aar")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.core:core-ktx:1.15.0")

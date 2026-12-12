@@ -107,17 +107,21 @@ Closing the AI dialog cancels the request. A response cannot replace a document 
 - **Save As:** create a new document. Read-only providers require this route. FileKit rejects a provider that returns an existing non-empty document for an implicit replacement.
 - **Recover draft / backup:** open a stored recovery copy, then save it under a new name.
 - **Share / Export:** share a copy. It does not automatically replace the source.
+- **Archive entries:** after opening a TAR or DEB member, use this menu item to choose another file. Save, Save As, and Share operate on the whole archive or package.
 
 Drafts are scheduled 700 ms after an edit. A sudden process kill can lose the last unsaved keystroke. SAF providers cannot guarantee atomic replacement; retain recovery copies if a write fails. App-private recovery files disappear when the app is uninstalled.
 
 ## 6. Supported formats and limits
 
-Text and code support includes TXT, Markdown, JSON, JSONL/NDJSON, SQL, HTML, CSS, JavaScript/JSX/MJS/CJS, TypeScript/TSX, XML/SVG, YAML, Python, Kotlin/KTS, Java, C/C++, C#, Go, Rust, Ruby, shell, PowerShell, TOML, properties, INI/config, CSV/TSV, logs, SRT/VTT, BAT/CMD, `.env`, Dockerfile, `.gitignore`, and `.editorconfig`.
+Text and code support includes TXT, Markdown, JSON, JSONL/NDJSON, SQL, HTML, CSS, JavaScript/JSX/MJS/CJS, TypeScript/TSX, XML/SVG, YAML, Python, Kotlin/KTS, Java, C/C++, C#, Go, Rust, Ruby, shell, PowerShell, TOML, properties, INI/config, CSV/TSV, logs, SRT/VTT, BAT/CMD, `.env`, Dockerfile, `.gitignore`, `.editorconfig`, `.pem`, `.crt`, `.lock`, and `.dist`.
 
-Supported programming languages have local syntax highlighting. CSV/TSV, subtitles, and BAT/CMD are plain text editing, not spreadsheets, subtitle playback, or script execution. HTML and SVG remain inert source text. PDF, Word/Excel documents, binary images, ZIP, TAR, and multi-file archives are not editable formats.
+Supported programming languages have local syntax highlighting. CSV/TSV, subtitles, and BAT/CMD are plain text editing, not spreadsheets, subtitle playback, or script execution. HTML and SVG remain inert source text. PDF, Word/Excel documents, binary images, and ZIP are outside the text editor.
 
 - Editable text: up to 8 MiB. Larger files can have a read-only preview of the first 256 KiB.
-- GZIP: supported text inside a checked single-member stream; source limit 40 MiB and decompression limit 32 MiB.
+- **.gz and .xz** open text directly, including files named `backup.gz` or `backup.xz`. GZIP accepts a single member. Compressed sources are limited to 40 MiB and expanded data to 32 MiB. XZ decoding also has a 32 MiB memory limit.
+- **TAR** supports `.tar`, `.tar.gz`, `.tgz`, `.tar.xz`, and `.txz`. Select a regular text file in the archive. The editor preserves other entries and their metadata when saving. Sparse TARs and archives with more than 4,096 headers are outside the supported range.
+- **DEB** exposes the control and data TARs. Data edits refresh matching entries in the package’s `md5sums` file. Packages with signature records or other extra members open read-only. Save edits only to packages you intend to modify. FileKit handles them as documents and does not run package scripts or install the package.
+- **PEM and CRT** open as plain text. A single DER X.509 `.crt` opens in an editable PEM representation and saves back to DER when the text contains one valid certificate.
 - Encoding: strict UTF-8, UTF-8/UTF-16 BOM handling, or an explicit Windows-1256 choice. Unsupported characters cause a save error instead of replacement characters.
 - LF, CRLF, and CR are preserved. Mixed line endings open read-only to avoid hidden normalization.
 - JSON formatting preserves large numbers and duplicate keys. JSONL/NDJSON validation checks records individually.

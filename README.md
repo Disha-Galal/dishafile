@@ -2,6 +2,11 @@
 
 This project By Gogo & Disha ®
 
+## Archive and certificate editing
+
+- Edit text in `.gz` and `.xz`, or select a file inside a TAR or Debian package. **Archive entries** opens the picker again. **Save As** keeps the archive or package format.
+- Open `.pem`, `.crt`, `.lock` and `.dist` files. A DER X.509 certificate is displayed as PEM and saved as DER.
+
 ## Android update 1.4.0
 
 - Premium dark workspace with charcoal surfaces, mint controls and warm gold accents.
@@ -50,10 +55,10 @@ Database limits: 40 MiB, 256 ordinary tables, 64 columns, 50 rows per page, 256 
 - **حفظ باسم**: بيعمل مستند جديد؛ مش بيفترض إنه يكتب فوق اسم قديم. **مشاركة** بتصدّر نسخة.
 - **استرجاع** من الرئيسية: افتح المسودات أو نسخ الأصل واحفظ باسم جديد. المسودات بتتخزن محليًا بعد 700 ms من التعديل؛ آخر ضغطة ممكن تضيع لو النظام قفل العملية فجأة.
 - JSON: فحص بمكان الخطأ، تنسيق بمسافتين أو أربع، وضغط. التنسيق بيحافظ على الأرقام الكبيرة والمفاتيح المتكررة. JSONL له فحص مستقل سطر بسطر، من غير تنسيق جماعي.
-- GZIP: بيتعرف من البايتات مش الاسم بس. فك ضغط آمن، تعديل النص الداخلي وإعادة ضغطه. `tar.gz` والأرشيفات متعددة الملفات مش مدعومة.
+- GZIP: بيتعرف من البايتات مش الاسم بس. فك ضغط آمن، تعديل النص الداخلي وإعادة ضغطه.
 - الترميز: UTF-8، BOM لـ UTF-8/UTF-16، وWindows-1256 باختيار صريح. نهايات LF/CRLF/CR بتفضل زي الأصل. لو أضفت حرف مش مدعوم، الحفظ بيرفض بدل ما يبوظه؛ اختار **ترميز الحفظ → UTF-8** لنسخة جديدة.
 
-الأنواع السابقة ومعها TS/TSX/JSX/MJS/CJS، Kotlin وJava وC/C++ وC# وGo وRust وRuby وTOML وProperties وGradle وBash/Zsh وPowerShell وBAT/CMD وTSV وNDJSON وSVG وSRT/VTT وENV/CFG/CONFIG وDockerfile وGitignore وEditorconfig، والنصوص دي داخل GZ. تلوين لغوي محلي للغات البرمجة المدعومة؛ TSV وCSV والترجمات وBAT/CMD تفتح كنصوص. NDJSON يتفحص سجل بسجل مثل JSONL. مفيش تشغيل سكربتات أو SVG/HTML ولا معاينة صفحات. PDF وOffice والصور والأرشيفات متعددة الملفات مش مدعومة للتحرير.
+الأنواع السابقة ومعها TS/TSX/JSX/MJS/CJS، Kotlin وJava وC/C++ وC# وGo وRust وRuby وTOML وProperties وGradle وBash/Zsh وPowerShell وBAT/CMD وTSV وNDJSON وSVG وSRT/VTT وENV/CFG/CONFIG وDockerfile وGitignore وEditorconfig، والنصوص دي داخل GZ. تلوين لغوي محلي للغات البرمجة المدعومة؛ TSV وCSV والترجمات وBAT/CMD تفتح كنصوص. NDJSON يتفحص سجل بسجل مثل JSONL. مفيش تشغيل سكربتات أو SVG/HTML ولا معاينة صفحات. PDF وOffice والصور مش مدعومة للتحرير.
 
 ## الذكاء الاصطناعي المحلي وGemini
 
@@ -89,7 +94,7 @@ Database limits: 40 MiB, 256 ordinary tables, 64 columns, 50 rows per page, 256 
 
 ## حدود مهمة
 
-التعديل لحد 8 MiB. الملفات الأكبر ليها معاينة أول 256 KiB للقراءة بس. حد فك gzip هو 32 MiB، والملفات المضغوطة المصدر حدها 40 MiB. الملفات ذات نهايات سطور مختلطة بتفتح للقراءة بس عشان ما يحصلش تغيير خفي.
+التعديل لحد 8 MiB. الملفات الأكبر ليها معاينة أول 256 KiB للقراءة بس. حد فك الضغط هو 32 MiB، والملفات المضغوطة المصدر حدها 40 MiB. الملفات ذات نهايات سطور مختلطة بتفتح للقراءة بس عشان ما يحصلش تغيير خفي.
 
 المسودات والنسخ الأصلية بتفضل في مساحة التطبيق، وبتتمسح لو أزلت التطبيق. مزود SAF ممكن يفشل في منتصف الكتابة؛ فيه نسخة أصل ومسودة للاسترجاع لكن ما نقدرش نضمن كتابة ذرية عند كل مزود. باقي القيود وخطوات تجربة OPPO في [اختبارات القبول](docs/ACCEPTANCE.md).
 

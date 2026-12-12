@@ -25,15 +25,22 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             output.write(text.getBytes(StandardCharsets.UTF_8));
         } catch (IOException error) { throw new IllegalStateException(error); }
     }
-    @Override public boolean onCreate() {
-        write(new File(directory(), "readonly.txt"), "read-only عربي");
-        write(new File(directory(), "sample.json"), "{\"message\":\"أهلا\"}\r\n");
-        try (java.io.InputStream input = getContext().getAssets().open("four-flows.tnet");
-             FileOutputStream output = new FileOutputStream(new File(directory(), "flows (2)"))) {
+    private void copyAsset(String asset, String name) {
+        try (java.io.InputStream input = getContext().getAssets().open(asset);
+             FileOutputStream output = new FileOutputStream(new File(directory(), name))) {
             byte[] buffer = new byte[8192];
             int count;
             while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
         } catch (IOException error) { throw new IllegalStateException(error); }
+    }
+    private boolean readOnly(String id) {
+        return id.equals("readonly.txt") || id.equals("readonly.deb") || id.equals("flows (2)") || id.endsWith(".db");
+    }
+    @Override public boolean onCreate() {
+        write(new File(directory(), "readonly.txt"), "read-only عربي");
+        write(new File(directory(), "sample.json"), "{\"message\":\"أهلا\"}\r\n");
+        copyAsset("four-flows.tnet", "flows (2)");
+        copyAsset("readonly.deb", "readonly.deb");
         File fixture = new File(directory(), "sample.db");
         android.database.sqlite.SQLiteDatabase.deleteDatabase(fixture);
         try (android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(fixture, null)) {
@@ -74,7 +81,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     }
     private void addDocument(MatrixCursor cursor, String id) throws FileNotFoundException {
         if (id.equals("root")) cursor.addRow(new Object[]{id, "Test files", Document.MIME_TYPE_DIR, Document.FLAG_DIR_SUPPORTS_CREATE, 0});
-        else cursor.addRow(new Object[]{id, id, id.endsWith("json") ? "application/json" : "text/plain", (id.equals("readonly.txt") || id.equals("flows (2)") || id.endsWith(".db")) ? 0 : Document.FLAG_SUPPORTS_WRITE, file(id).length()});
+        else cursor.addRow(new Object[]{id, id, id.endsWith("json") ? "application/json" : "text/plain", readOnly(id) ? 0 : Document.FLAG_SUPPORTS_WRITE, file(id).length()});
     }
     @Override public Cursor queryDocument(String id, String[] projection) throws FileNotFoundException {
         MatrixCursor cursor = cursor(); addDocument(cursor, id); return cursor;
@@ -86,7 +93,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         return cursor;
     }
     @Override public ParcelFileDescriptor openDocument(String id, String mode, CancellationSignal signal) throws FileNotFoundException {
-        if ((id.equals("readonly.txt") || id.equals("flows (2)") || id.endsWith(".db")) && !mode.equals("r")) throw new FileNotFoundException("Read-only provider");
+        if (readOnly(id) && !mode.equals("r")) throw new FileNotFoundException("Read-only provider");
         return ParcelFileDescriptor.open(file(id), ParcelFileDescriptor.parseMode(mode));
     }
     @Override public String createDocument(String parentId, String mimeType, String displayName) throws FileNotFoundException {
